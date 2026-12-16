@@ -1,0 +1,35 @@
+-- Data wilayah awal, sama dengan daftar di aplikasi Android CustomerRegistration.
+INSERT INTO provinces (id, name)
+VALUES (31, 'DKI Jakarta'),
+       (32, 'Jawa Barat'),
+       (33, 'Jawa Tengah'),
+       (34, 'DI Yogyakarta'),
+       (35, 'Jawa Timur'),
+       (51, 'Bali');
+
+INSERT INTO cities (id, name, province_id)
+VALUES (3171, 'Jakarta Pusat', 31),
+       (3172, 'Jakarta Selatan', 31),
+       (3173, 'Jakarta Barat', 31),
+       (3174, 'Jakarta Timur', 31),
+       (3175, 'Jakarta Utara', 31),
+       (3273, 'Bandung', 32),
+       (3275, 'Bekasi', 32),
+       (3271, 'Bogor', 32),
+       (3276, 'Depok', 32),
+       (3277, 'Cimahi', 32),
+       (3278, 'Tasikmalaya', 32),
+       (3374, 'Semarang', 33),
+       (3372, 'Surakarta', 33),
+       (3371, 'Magelang', 33),
+       (3375, 'Pekalongan', 33),
+       (3471, 'Yogyakarta', 34),
+       (3404, 'Sleman', 34),
+       (3402, 'Bantul', 34),
+       (3578, 'Surabaya', 35),
+       (3573, 'Malang', 35),
+       (3515, 'Sidoarjo', 35),
+       (3571, 'Kediri', 35),
+       (5171, 'Denpasar', 51),
+       (5103, 'Badung', 51),
+       (5104, 'Gianyar', 51);

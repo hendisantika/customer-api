@@ -1,2 +1,251 @@
 # customer-api
-Customer CRUD API with Spring Boot Kotlin
+
+Customer Registration API dengan **Spring Boot 4 + Kotlin + PostgreSQL**, disiapkan sebagai backend untuk aplikasi
+Android **CustomerRegistration** (Kotlin + Jetpack Compose).
+
+Aturan validasi dan pesan error sengaja disamakan dengan form di aplikasi Android, sehingga error dari server bisa
+langsung ditampilkan di bawah field yang sesuai.
+
+## Tech Stack
+
+| Komponen        | Versi                                   |
+|-----------------|-----------------------------------------|
+| Kotlin          | 2.4.21                                  |
+| Java            | 25 (Gradle toolchain)                   |
+| Spring Boot     | 4.2.0 (Web MVC, Data JPA, Validation)   |
+| Database        | PostgreSQL 18 + Flyway                  |
+| Dokumentasi API | springdoc-openapi 3 (Swagger UI)        |
+| Test            | JUnit 5, MockMvc, Testcontainers        |
+| Build           | Gradle 9.6 (Kotlin DSL)                 |
+
+## Menjalankan
+
+### 1. Jalankan PostgreSQL
+
+```bash
+docker compose up -d postgres
+# jika port 5432 sudah dipakai PostgreSQL lokal:
+DB_PORT=55432 docker compose up -d postgres
+```
+
+### 2. Jalankan aplikasi
+
+```bash
+./gradlew bootRun
+# bila memakai port database lain:
+DB_URL=jdbc:postgresql://localhost:55432/customerdb ./gradlew bootRun
+```
+
+Atau jalankan aplikasi + database sekaligus di Docker:
+
+```bash
+docker compose --profile app up -d --build
+```
+
+| URL                                     | Keterangan     |
+|-----------------------------------------|----------------|
+| http://localhost:8080/swagger-ui.html   | Swagger UI     |
+| http://localhost:8080/v3/api-docs       | OpenAPI JSON   |
+| http://localhost:8080/actuator/health   | Health check   |
+
+### Environment variable
+
+| Variable      | Default                                       |
+|---------------|-----------------------------------------------|
+| `DB_URL`      | `jdbc:postgresql://localhost:5432/customerdb` |
+| `DB_USERNAME` | `customer`                                    |
+| `DB_PASSWORD` | `customer123`                                 |
+| `PORT`        | `8080`                                        |
+| `DB_PORT`     | `5432` (port host PostgreSQL di compose)      |
+
+### Test
+
+```bash
+./gradlew test   # butuh Docker aktif untuk Testcontainers
+```
+
+## Endpoint
+
+| Method | Path                                         | Keterangan                                        |
+|--------|----------------------------------------------|---------------------------------------------------|
+| POST   | `/api/v1/customers`                          | Daftarkan customer baru                           |
+| GET    | `/api/v1/customers/availability`             | Cek username/email/NIK/HP masih tersedia          |
+| GET    | `/api/v1/customers?q=&page=0&size=20`        | Daftar customer (paging + pencarian)              |
+| GET    | `/api/v1/customers/{id}`                     | Detail customer                                   |
+| PUT    | `/api/v1/customers/{id}`                     | Ubah data customer (tanpa username/password)      |
+| DELETE | `/api/v1/customers/{id}`                     | Hapus customer                                    |
+| GET    | `/api/v1/regions`                            | Semua provinsi beserta kotanya (untuk dropdown)   |
+| GET    | `/api/v1/regions/provinces`                  | Daftar provinsi                                   |
+| GET    | `/api/v1/regions/provinces/{id}/cities`      | Daftar kota pada provinsi                         |
+
+### Registrasi customer
+
+`POST /api/v1/customers`
+
+```json
+{
+  "fullName": "Budi Santoso",
+  "nik": "3273010101900001",
+  "birthPlace": "Bandung",
+  "birthDate": "1990-08-17",
+  "gender": "Laki-laki",
+  "email": "budi.santoso@email.com",
+  "phone": "081234567890",
+  "address": "Jl. Merdeka No. 10, RT 02/RW 05",
+  "province": "Jawa Barat",
+  "city": "Bandung",
+  "postalCode": "40111",
+  "username": "budi_s",
+  "password": "Rahasia123!",
+  "confirmPassword": "Rahasia123!",
+  "agreeTerms": true,
+  "subscribeNewsletter": true
+}
+```
+
+`gender` menerima `MALE`/`FEMALE` maupun label dari aplikasi (`Laki-laki`/`Perempuan`).
+
+**201 Created** (header `Location` berisi URL customer baru):
+
+```json
+{
+  "id": "a8f8e476-d76c-4a21-bde1-769d25ee9979",
+  "fullName": "Budi Santoso",
+  "nik": "3273********0001",
+  "birthPlace": "Bandung",
+  "birthDate": "1990-08-17",
+  "gender": "MALE",
+  "genderLabel": "Laki-laki",
+  "email": "budi.santoso@email.com",
+  "phone": "081234567890",
+  "address": "Jl. Merdeka No. 10, RT 02/RW 05",
+  "province": "Jawa Barat",
+  "city": "Bandung",
+  "postalCode": "40111",
+  "username": "budi_s",
+  "subscribeNewsletter": true,
+  "status": "PENDING_VERIFICATION",
+  "createdAt": "2026-12-16T00:03:42.012270Z",
+  "updatedAt": "2026-12-16T00:03:42.012288Z"
+}
+```
+
+Password disimpan sebagai hash BCrypt dan tidak pernah dikirim balik. NIK selalu disamarkan di response.
+
+### Aturan validasi
+
+| Field             | Aturan                                                    |
+|-------------------|-----------------------------------------------------------|
+| `fullName`        | wajib, 3–150 karakter                                     |
+| `nik`             | wajib, tepat 16 digit angka, unik                         |
+| `birthPlace`      | wajib                                                     |
+| `birthDate`       | wajib, format `yyyy-MM-dd`, usia minimal 17 tahun         |
+| `gender`          | wajib                                                     |
+| `email`           | wajib, format email, unik (tidak peka huruf besar/kecil)  |
+| `phone`           | wajib, diawali `08`, 10–13 digit, unik                    |
+| `address`         | wajib, maks. 500 karakter                                 |
+| `province`/`city` | wajib, kota harus berada di provinsi yang dipilih         |
+| `postalCode`      | wajib, 5 digit                                            |
+| `username`        | wajib, 4–20 karakter `[a-zA-Z0-9_.]`, unik                |
+| `password`        | wajib, minimal 8 karakter, kombinasi huruf dan angka      |
+| `confirmPassword` | harus sama dengan `password`                              |
+| `agreeTerms`      | harus `true`                                              |
+
+### Format error
+
+Semua error memakai format [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457)
+(`application/problem+json`). Error per field ada di properti `errors`, dengan key yang sama dengan nama field request.
+
+**400 Bad Request**, validasi gagal:
+
+```json
+{
+  "title": "Validasi gagal",
+  "status": 400,
+  "detail": "Periksa kembali data yang dikirim",
+  "errors": {
+    "nik": "NIK harus 16 digit angka",
+    "birthDate": "Usia minimal 17 tahun",
+    "confirmPassword": "Konfirmasi password tidak sama"
+  }
+}
+```
+
+JSON yang tidak bisa dibaca (misalnya tanggal `17-08-1990`) juga dikembalikan dengan `errors` berisi nama field-nya.
+
+**409 Conflict**, data sudah terdaftar:
+
+```json
+{
+  "title": "Data sudah terdaftar",
+  "status": 409,
+  "detail": "Beberapa data sudah dipakai customer lain",
+  "errors": {
+    "email": "Email sudah terdaftar",
+    "username": "Username sudah dipakai"
+  }
+}
+```
+
+### Cek ketersediaan
+
+`GET /api/v1/customers/availability?username=budi_s&email=baru@email.com`
+
+```json
+{ "username": false, "email": true }
+```
+
+`true` berarti masih bisa dipakai. Hanya parameter yang dikirim yang muncul di response. Cocok untuk validasi realtime
+saat user selesai mengetik di form.
+
+## Integrasi dengan aplikasi Android
+
+Contoh memakai Retrofit + kotlinx.serialization. Nama field request sama persis dengan `CustomerForm` di aplikasi.
+
+```kotlin
+interface CustomerApi {
+    @POST("api/v1/customers")
+    suspend fun register(@Body body: RegisterCustomerRequest): Response<CustomerResponse>
+
+    @GET("api/v1/customers/availability")
+    suspend fun availability(
+        @Query("username") username: String? = null,
+        @Query("email") email: String? = null,
+    ): AvailabilityResponse
+
+    @GET("api/v1/regions")
+    suspend fun regions(): List<ProvinceWithCities>
+}
+
+@Serializable
+data class ProblemResponse(val title: String, val status: Int, val errors: Map<String, String> = emptyMap())
+```
+
+Tips integrasi:
+
+- **Base URL emulator**: `http://10.0.2.2:8080/` (alias `localhost` milik komputer host). Untuk HTTP non-TLS saat
+  development, aktifkan `android:usesCleartextTraffic="true"` atau network security config.
+- **Tanggal lahir**: `CustomerForm.birthDateMillis` (UTC) dikonversi ke `LocalDate` lalu dikirim sebagai `yyyy-MM-dd`.
+- **Error per field**: untuk status 400/409, parse body menjadi `ProblemResponse`, lalu petakan key `errors` ke enum
+  `Field` di aplikasi (`"nik"` → `Field.Nik`, `"email"` → `Field.Email`, dst.) agar pesan muncul di bawah input.
+- **Dropdown wilayah**: ganti `CustomerForm.PROVINCES` yang masih hardcode dengan data dari `GET /api/v1/regions`.
+
+## Struktur Proyek
+
+```
+src/main/kotlin/id/my/jvm/customerapi
+├── CustomerApiApplication.kt
+├── common/         # exception, handler error (ProblemDetail), PageResponse
+├── config/         # PasswordEncoder, OpenAPI
+├── customer/       # entity, repository, service, controller
+│   ├── dto/        # request & response
+│   └── validation/ # @MinAge, @StrongPassword, @PasswordMatches
+└── region/         # provinsi & kota
+src/main/resources
+├── application.yml
+└── db/migration/   # Flyway: V1 skema, V2 data wilayah
+```
+
+## Lisensi
+
+MIT
