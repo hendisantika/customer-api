@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine3.24
     container_name: customer-db
     environment:
       POSTGRES_DB: customerdb

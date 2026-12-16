@@ -16,7 +16,7 @@ langsung ditampilkan di bawah field yang sesuai.
 | Kotlin          | 2.4.21                                  |
 | Java            | 25 (Gradle toolchain)                   |
 | Spring Boot     | 4.2.0 (Web MVC, Data JPA, Validation)   |
-| Database        | PostgreSQL 18 + Flyway                  |
+| Database        | PostgreSQL 19 (Alpine 3.24) + Flyway    |
 | Dokumentasi API | springdoc-openapi 3 (Swagger UI)        |
 | Test            | JUnit 5, MockMvc, Testcontainers        |
 | Build           | Gradle 9.6 (Kotlin DSL)                 |
