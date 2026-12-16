@@ -1,5 +1,8 @@
 # customer-api
 
+[![CI/CD](https://github.com/hendisantika/customer-api/actions/workflows/ci.yml/badge.svg)](https://github.com/hendisantika/customer-api/actions/workflows/ci.yml)
+[![Docker Image](https://img.shields.io/docker/v/hendisantika/customer-api?sort=date&label=docker%20hub)](https://hub.docker.com/r/hendisantika/customer-api)
+
 Customer Registration API dengan **Spring Boot 4 + Kotlin + PostgreSQL**, disiapkan sebagai backend untuk aplikasi
 Android **CustomerRegistration** (Kotlin + Jetpack Compose).
 
@@ -63,6 +66,49 @@ docker compose --profile app up -d --build
 ```bash
 ./gradlew test   # butuh Docker aktif untuk Testcontainers
 ```
+
+## Docker Image
+
+Image multi-arch (`linux/amd64`, `linux/arm64`) tersedia di Docker Hub:
+[`hendisantika/customer-api`](https://hub.docker.com/r/hendisantika/customer-api).
+
+```bash
+docker pull hendisantika/customer-api:latest
+docker run -p 8080:8080 \
+  -e DB_URL=jdbc:postgresql://host.docker.internal:5432/customerdb \
+  -e DB_USERNAME=customer -e DB_PASSWORD=customer123 \
+  hendisantika/customer-api:latest
+```
+
+| Tag             | Keterangan                                              |
+|-----------------|---------------------------------------------------------|
+| `latest`        | Build terakhir dari branch `main`                       |
+| `<run_number>`  | Nomor run GitHub Actions, misalnya `42` (unik per build) |
+| `1.2.3`, `1.2`  | Dari git tag `v1.2.3`                                   |
+| `sha-<commit>`  | Commit SHA pendek                                       |
+
+## CI/CD
+
+Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+| Trigger                             | Build & Test | Push ke Docker Hub |
+|-------------------------------------|:------------:|:------------------:|
+| Pull request ke `main`              | ✅           | ❌                 |
+| Push ke `main` / tag `v*`           | ✅           | ✅                 |
+| Jadwal harian 05:00 Asia/Jakarta    | ✅           | ✅                 |
+| Manual (`workflow_dispatch`)        | ✅           | ✅                 |
+
+Build ulang harian memastikan patch keamanan base image `eclipse-temurin` ikut masuk ke image.
+
+Secret/variable repository yang dibutuhkan (**Settings → Secrets and variables → Actions**):
+
+| Nama                 | Jenis    | Isi                                                         |
+|----------------------|----------|-------------------------------------------------------------|
+| `DOCKERHUB_TOKEN`    | Secret   | Docker Hub Personal Access Token (permission Read & Write)  |
+| `DOCKERHUB_USERNAME` | Variable | Opsional, default `hendisantika`                            |
+
+[Dependabot](.github/dependabot.yml) memeriksa update Gradle, GitHub Actions, Dockerfile, dan `compose.yaml`
+setiap hari jam **05:00 Asia/Jakarta**.
 
 ## Endpoint
 
