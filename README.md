@@ -292,6 +292,26 @@ src/main/resources
 └── db/migration/   # Flyway: V1 skema, V2 data wilayah
 ```
 
+### Konvensi migrasi Flyway
+
+Nama file migrasi wajib mengikuti format:
+
+```
+V<x>_<DDMMYYYY>_<HHMM>__<description>.sql
+```
+
+| Bagian          | Keterangan                                                   |
+|-----------------|--------------------------------------------------------------|
+| `<x>`           | Nomor urut, mulai dari 1 dan tidak boleh lompat              |
+| `<DDMMYYYY>`    | Tanggal file dibuat, misalnya `16122026`                     |
+| `<HHMM>`        | Jam file dibuat (24 jam), misalnya `0654`                    |
+| `<description>` | Huruf kecil, kata dipisah `_`, misalnya `create_customer_table` |
+
+Contoh: `V3_20122026_1430__add_customer_photo_column.sql`
+
+Format ini dicek otomatis oleh `MigrationNamingTest` saat `./gradlew test`. Jangan mengubah file migrasi yang sudah
+pernah dijalankan; buat migrasi baru dengan nomor berikutnya.
+
 ## Lisensi
 
 MIT
