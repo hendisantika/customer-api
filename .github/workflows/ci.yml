@@ -14,7 +14,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # PR: run lama dibatalkan. main: antre, supaya deploy yang sedang berjalan tidak terputus di tengah.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -111,3 +112,60 @@ jobs:
             echo "${{ steps.meta.outputs.tags }}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-dev:
+    name: Deploy Dev
+    needs: docker
+    # Hanya push/manual di main. Build terjadwal & tag v* tidak men-deploy.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment:
+      name: dev
+      url: https://customers.jvm.my.id
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    timeout-minutes: 10
+    steps:
+      - name: Siapkan SSH (host key dipin)
+        env:
+          SSH_KEY: ${{ secrets.DEV_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEV_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+
+      # Key CI di server dikunci dengan forced command ke ci-deploy.sh:
+      # argumen satu-satunya adalah nomor run (tag image); shell & port forwarding ditolak.
+      - name: Deploy customer-api:${{ github.run_number }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+              "${{ vars.DEV_SSH_HOST }}" "${{ github.run_number }}"
+
+      - name: Cek health publik
+        run: |
+          for _ in $(seq 1 12); do
+            body=$(curl -fsS -m 10 https://customers.jvm.my.id/actuator/health || true)
+            if [[ "$body" == *'"status":"UP"'* ]]; then
+              echo "https://customers.jvm.my.id UP"; exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::https://customers.jvm.my.id tidak UP setelah deploy"; exit 1
+
+      - name: Ringkasan
+        if: always()
+        run: |
+          {
+            echo "### Deploy dev :rocket:"
+            echo ""
+            echo "- Image: \`${{ env.IMAGE_NAME }}:${{ github.run_number }}\`"
+            echo "- URL: https://customers.jvm.my.id/swagger-ui"
+            echo "- Status: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hapus key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy
