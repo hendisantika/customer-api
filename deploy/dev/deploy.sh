@@ -15,13 +15,13 @@ TAG="${1:-}"
 
 echo ">> Upload file ke $SERVER:~/$DIR"
 ssh "$SERVER" "mkdir -p ~/$DIR/nginx"
-scp -q "$HERE/compose.yaml" "$HERE/.env.example" "$HERE/install-nginx.sh" "$SERVER:~/$DIR/"
+scp -q "$HERE/compose.yaml" "$HERE/.env.example" "$HERE/install-nginx.sh" "$HERE/ci-deploy.sh" "$SERVER:~/$DIR/"
 scp -q "$ROOT/nginx/customers.jvm.my.id.conf" "$SERVER:~/$DIR/nginx/"
 
 ssh "$SERVER" TAG="$TAG" DIR="$DIR" 'bash -s' <<'REMOTE'
 set -Eeuo pipefail
 cd ~/"$DIR"
-chmod +x install-nginx.sh
+chmod +x install-nginx.sh ci-deploy.sh
 if [[ ! -f .env ]]; then
   sed "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env.example > .env
   echo ">> .env baru dibuat dengan password database acak"
