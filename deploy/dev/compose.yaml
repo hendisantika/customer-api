@@ -3,6 +3,7 @@
 #
 # Topologi: Cloudflare -> nginx host (:80/:443, nginx/customers.jvm.my.id.conf) -> app 127.0.0.1:8081 -> db (network internal)
 # Port 8080 di server sudah dipakai fincore, jadi app memakai 8081. Database tidak membuka port ke host.
+# pgAdmin (pgadmin.kinlum.id) menjangkau database lewat network pgadmin: host `customer-api-db`, port 5432.
 name: customer-api
 
 services:
@@ -21,7 +22,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    networks: [ backend ]
+    networks:
+      backend:
+      # Hanya db yang ikut network pgAdmin; app tetap terisolasi di backend.
+      pgadmin:
+        aliases: [ customer-api-db ]
     logging: &logging
       driver: json-file
       options:
@@ -49,6 +54,10 @@ services:
 
 networks:
   backend:
+  # Network milik stack pgAdmin (~/fincore-db/compose), sudah ada di server. Ganti lewat PGADMIN_NETWORK di .env.
+  pgadmin:
+    name: ${PGADMIN_NETWORK:-fincore-network}
+    external: true
 
 volumes:
   customer-api-db:
