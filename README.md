@@ -1,7 +1,17 @@
 # customer-api
 
 [![CI/CD](https://github.com/hendisantika/customer-api/actions/workflows/ci.yml/badge.svg)](https://github.com/hendisantika/customer-api/actions/workflows/ci.yml)
-[![Docker Image](https://img.shields.io/docker/v/hendisantika/customer-api?sort=date&label=docker%20hub)](https://hub.docker.com/r/hendisantika/customer-api)
+[![Docker Pulls](https://img.shields.io/docker/pulls/hendisantika/customer-api?logo=docker&logoColor=white)](https://hub.docker.com/r/hendisantika/customer-api)
+[![Docker Image Size](https://img.shields.io/docker/image-size/hendisantika/customer-api/latest?logo=docker&logoColor=white&label=image%20size)](https://hub.docker.com/r/hendisantika/customer-api/tags)
+[![Dependabot](https://img.shields.io/badge/dependabot-daily%2005%3A00%20WIB-025E8C?logo=dependabot&logoColor=white)](.github/dependabot.yml)
+[![License: MIT](https://img.shields.io/github/license/hendisantika/customer-api)](LICENSE)
+
+![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)
+![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F?logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-19-4169E1?logo=postgresql&logoColor=white)
+![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A?logo=gradle&logoColor=white)
+[![Swagger UI](https://img.shields.io/badge/docs-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)](#menjalankan)
 
 Customer Registration API dengan **Spring Boot 4 + Kotlin + PostgreSQL**, disiapkan sebagai backend untuk aplikasi
 Android **CustomerRegistration** (Kotlin + Jetpack Compose).
@@ -13,13 +23,13 @@ langsung ditampilkan di bawah field yang sesuai.
 
 | Komponen        | Versi                                   |
 |-----------------|-----------------------------------------|
-| Kotlin          | 2.4.21                                  |
+| Kotlin          | 2.5.0                                   |
 | Java            | 25 (Gradle toolchain)                   |
 | Spring Boot     | 4.2.0 (Web MVC, Data JPA, Validation)   |
 | Database        | PostgreSQL 19 (Alpine 3.24) + Flyway    |
 | Dokumentasi API | springdoc-openapi 3 (Swagger UI)        |
 | Test            | JUnit 5, MockMvc, Testcontainers        |
-| Build           | Gradle 9.6 (Kotlin DSL)                 |
+| Build           | Gradle 9.9.4 (Kotlin DSL)               |
 
 ## Menjalankan
 
@@ -45,11 +55,12 @@ Atau jalankan aplikasi + database sekaligus di Docker:
 docker compose --profile app up -d --build
 ```
 
-| URL                                     | Keterangan     |
-|-----------------------------------------|----------------|
-| http://localhost:8080/swagger-ui.html   | Swagger UI     |
-| http://localhost:8080/v3/api-docs       | OpenAPI JSON   |
-| http://localhost:8080/actuator/health   | Health check   |
+| URL                                     | Keterangan                                  |
+|-----------------------------------------|---------------------------------------------|
+| http://localhost:8080/                  | Redirect otomatis ke Swagger UI             |
+| http://localhost:8080/swagger-ui        | Swagger UI (dokumentasi API interaktif)     |
+| http://localhost:8080/v3/api-docs       | OpenAPI JSON                                |
+| http://localhost:8080/actuator/health   | Health check                                |
 
 ### Environment variable
 
@@ -282,7 +293,7 @@ Tips integrasi:
 src/main/kotlin/id/my/jvm/customerapi
 ├── CustomerApiApplication.kt
 ├── common/         # exception, handler error (ProblemDetail), PageResponse
-├── config/         # PasswordEncoder, OpenAPI
+├── config/         # PasswordEncoder, OpenAPI, redirect / ke Swagger UI
 ├── customer/       # entity, repository, service, controller
 │   ├── dto/        # request & response
 │   └── validation/ # @MinAge, @StrongPassword, @PasswordMatches
