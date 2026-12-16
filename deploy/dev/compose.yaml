@@ -1,0 +1,54 @@
+# Dev server: deployer@149.41.201.203, folder ~/customer-api
+#   docker compose pull && docker compose up -d
+#
+# Topologi: Cloudflare -> nginx host (:80/:443, nginx/customers.jvm.my.id.conf) -> app 127.0.0.1:8081 -> db (network internal)
+# Port 8080 di server sudah dipakai fincore, jadi app memakai 8081. Database tidak membuka port ke host.
+name: customer-api
+
+services:
+  db:
+    image: postgres:19-alpine3.24
+    container_name: customer-api-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-customerdb}
+      POSTGRES_USER: ${POSTGRES_USER:-customer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+    volumes:
+      - customer-api-db:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [ backend ]
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    image: hendisantika/customer-api:${IMAGE_TAG:-latest}
+    container_name: customer-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-customerdb}
+      DB_USERNAME: ${POSTGRES_USER:-customer}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      # Hormati X-Forwarded-Proto/Host dari nginx agar redirect & URL Swagger memakai https + domain publik.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      TZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:${APP_PORT:-8081}:8080"
+    networks: [ backend ]
+    logging: *logging
+
+networks:
+  backend:
+
+volumes:
+  customer-api-db:

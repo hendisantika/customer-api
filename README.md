@@ -62,6 +62,8 @@ docker compose --profile app up -d --build
 | http://localhost:8080/v3/api-docs       | OpenAPI JSON                                |
 | http://localhost:8080/actuator/health   | Health check                                |
 
+Dev server: https://customers.jvm.my.id (lihat [Deploy](#deploy-dev-server)).
+
 ### Environment variable
 
 | Variable      | Default                                       |
@@ -120,6 +122,49 @@ Secret/variable repository yang dibutuhkan (**Settings → Secrets and variables
 
 [Dependabot](.github/dependabot.yml) memeriksa update Gradle, GitHub Actions, Dockerfile, dan `compose.yaml`
 setiap hari jam **05:00 Asia/Jakarta**.
+
+## Deploy (Dev Server)
+
+| Item        | Nilai                                                         |
+|-------------|---------------------------------------------------------------|
+| Server      | `deployer@149.41.201.203` (folder `~/customer-api`)           |
+| Domain      | https://customers.jvm.my.id (Cloudflare, zona `jvm.my.id`)    |
+| Aplikasi    | container `customer-api`, hanya listen di `127.0.0.1:8081`    |
+| Database    | container `customer-api-db` (PostgreSQL 19), tanpa port host  |
+| nginx vhost | [`nginx/customers.jvm.my.id.conf`](nginx/customers.jvm.my.id.conf) |
+
+Topologi: `browser → Cloudflare (proxied) → nginx host :80/:443 → customer-api 127.0.0.1:8081 → customer-api-db`
+
+### Deploy / update aplikasi
+
+```bash
+./deploy/dev/deploy.sh        # pakai IMAGE_TAG di .env server
+./deploy/dev/deploy.sh 15     # deploy image dengan tag nomor run GitHub Actions tertentu
+```
+
+Skrip meng-upload [`deploy/dev/compose.yaml`](deploy/dev/compose.yaml), menjalankan `docker compose pull && up -d`,
+lalu menunggu `/actuator/health` UP. Pada deploy pertama, `.env` dibuat di server dengan password database acak
+(`chmod 600`, tidak pernah masuk git).
+
+### Pasang vhost nginx (sekali, butuh sudo)
+
+```bash
+ssh -t deployer@149.41.201.203 'cd ~/customer-api && sudo ./install-nginx.sh'
+# atau dengan Cloudflare Origin Certificate *.jvm.my.id (untuk SSL mode Full strict):
+ssh -t deployer@149.41.201.203 'cd ~/customer-api && sudo ./install-nginx.sh origin.crt origin.key'
+```
+
+[`install-nginx.sh`](deploy/dev/install-nginx.sh) menyalin vhost ke `/etc/nginx/sites-available/`, membuat symlink,
+menjalankan `nginx -t`, lalu reload. Jika gagal, semua perubahan dikembalikan. Tanpa cert Cloudflare, skrip membuat
+cert self-signed (cukup untuk mode SSL Flexible/Full).
+
+vhost hanya menerima request dari IP Cloudflare (selain itu `444`), memakai IP asli pengunjung dari
+`CF-Connecting-IP`, dan membatasi 20 request/detik per IP.
+
+### DNS Cloudflare
+
+Zona `jvm.my.id` → **DNS → Add record**: `A` `customers` → `149.41.201.203`, Proxy status **Proxied** (awan oranye).
+Record spesifik ini mengalahkan wildcard `*.jvm.my.id`.
 
 ## Endpoint
 
@@ -301,6 +346,8 @@ src/main/kotlin/id/my/jvm/customerapi
 src/main/resources
 ├── application.yml
 └── db/migration/   # Flyway: V1 skema, V2 data wilayah
+deploy/dev/         # compose.yaml, .env.example, deploy.sh, install-nginx.sh (dev server)
+nginx/              # customers.jvm.my.id.conf (vhost nginx di belakang Cloudflare)
 ```
 
 ### Konvensi migrasi Flyway
