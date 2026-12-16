@@ -7,12 +7,11 @@ import id.my.jvm.customerapi.customer.dto.RegisterCustomerRequest
 import id.my.jvm.customerapi.customer.dto.UpdateCustomerRequest
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.ArraySchema
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
-import org.springframework.data.domain.Pageable
-import org.springframework.data.domain.Sort
-import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -65,12 +64,33 @@ class CustomerController(private val customerService: CustomerService) {
     ): AvailabilityResponse = customerService.checkAvailability(username, email, nik, phone)
 
     @GetMapping
-    @Operation(summary = "Daftar customer dengan paging & pencarian")
+    @Operation(
+        summary = "Daftar customer dengan paging, sort & filter dinamis",
+        description = "Semua filter opsional dan digabung dengan AND. Tanpa parameter: halaman 0, 20 data, terbaru dulu.",
+    )
+    @ApiResponse(responseCode = "200", description = "Satu halaman data customer")
+    @ApiResponse(responseCode = "400", description = "page/size/sort/filter tidak valid, detail di properti errors")
     fun findAll(
-        @Parameter(description = "Cari berdasarkan nama, email, username, atau nomor HP")
+        @Parameter(description = "Nomor halaman, mulai dari 0", schema = Schema(type = "integer", minimum = "0", defaultValue = "0"))
+        @RequestParam(defaultValue = "0") page: Int,
+        @Parameter(description = "Jumlah data per halaman (maks 100)", schema = Schema(type = "integer", minimum = "1", maximum = "100", defaultValue = "20"))
+        @RequestParam(defaultValue = "20") size: Int,
+        @Parameter(
+            description = "Urutan `field,asc|desc`, boleh diulang. Field: fullName, email, username, birthDate, gender, status, city, province, createdAt, updatedAt",
+            array = ArraySchema(schema = Schema(type = "string", defaultValue = CustomerPaging.DEFAULT_SORT, example = CustomerPaging.DEFAULT_SORT)),
+        )
+        @RequestParam(required = false) sort: List<String>?,
+        @Parameter(description = "Kata kunci: nama, email, username, atau nomor HP (tidak peka huruf besar/kecil)")
         @RequestParam(required = false) q: String?,
-        @PageableDefault(size = 20, sort = ["createdAt"], direction = Sort.Direction.DESC) pageable: Pageable,
-    ): PageResponse<CustomerResponse> = customerService.findAll(q, pageable)
+        @Parameter(description = "Jenis kelamin") @RequestParam(required = false) gender: Gender?,
+        @Parameter(description = "Status customer") @RequestParam(required = false) status: CustomerStatus?,
+        @Parameter(description = "Nama provinsi, mis. Jawa Barat") @RequestParam(required = false) province: String?,
+        @Parameter(description = "Nama kota/kabupaten, mis. Kota Bandung") @RequestParam(required = false) city: String?,
+        @Parameter(description = "Berlangganan newsletter") @RequestParam(required = false) subscribeNewsletter: Boolean?,
+    ): PageResponse<CustomerResponse> = customerService.findAll(
+        CustomerFilter(q, gender, status, province, city, subscribeNewsletter),
+        CustomerPaging.pageable(page, size, sort),
+    )
 
     @GetMapping("/{id}")
     @Operation(summary = "Detail customer")

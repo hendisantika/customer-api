@@ -3,8 +3,9 @@ package id.my.jvm.customerapi.customer
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.EntityGraph
+import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.jpa.repository.JpaRepository
-import org.springframework.data.jpa.repository.Query
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor
 import java.util.UUID
 
 /**
@@ -18,7 +19,7 @@ import java.util.UUID
  * Time: 06.54
  */
 
-interface CustomerRepository : JpaRepository<Customer, UUID> {
+interface CustomerRepository : JpaRepository<Customer, UUID>, JpaSpecificationExecutor<Customer> {
 
     fun existsByNik(nik: String): Boolean
     fun existsByEmail(email: String): Boolean
@@ -32,18 +33,7 @@ interface CustomerRepository : JpaRepository<Customer, UUID> {
     @EntityGraph(attributePaths = ["city", "city.province"])
     fun findWithCityById(id: UUID): Customer?
 
+    /** List dinamis dari [CustomerSpecifications]; city & province di-fetch sekaligus (tanpa N+1). */
     @EntityGraph(attributePaths = ["city", "city.province"])
-    fun findAllBy(pageable: Pageable): Page<Customer>
-
-    @EntityGraph(attributePaths = ["city", "city.province"])
-    @Query(
-        """
-        select c from Customer c
-        where lower(c.fullName) like lower(concat('%', :q, '%'))
-           or lower(c.email) like lower(concat('%', :q, '%'))
-           or lower(c.username) like lower(concat('%', :q, '%'))
-           or c.phone like concat('%', :q, '%')
-        """,
-    )
-    fun search(q: String, pageable: Pageable): Page<Customer>
+    override fun findAll(spec: Specification<Customer>, pageable: Pageable): Page<Customer>
 }
