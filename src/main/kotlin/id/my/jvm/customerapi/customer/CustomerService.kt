@@ -74,11 +74,8 @@ class CustomerService(
         return saved.toResponse()
     }
 
-    fun findAll(q: String?, pageable: Pageable): PageResponse<CustomerResponse> {
-        val keyword = q?.trim().orEmpty()
-        val page = if (keyword.isEmpty()) customerRepository.findAllBy(pageable) else customerRepository.search(keyword, pageable)
-        return PageResponse.of(page.map { it.toResponse() })
-    }
+    fun findAll(filter: CustomerFilter, pageable: Pageable): PageResponse<CustomerResponse> =
+        PageResponse.of(customerRepository.findAll(CustomerSpecifications.matches(filter), pageable).map { it.toResponse() })
 
     fun findById(id: UUID): CustomerResponse = getCustomer(id).toResponse()
 

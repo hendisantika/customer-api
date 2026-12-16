@@ -172,7 +172,7 @@ Record spesifik ini mengalahkan wildcard `*.jvm.my.id`.
 |--------|----------------------------------------------|---------------------------------------------------|
 | POST   | `/api/v1/customers`                          | Daftarkan customer baru                           |
 | GET    | `/api/v1/customers/availability`             | Cek username/email/NIK/HP masih tersedia          |
-| GET    | `/api/v1/customers?q=&page=0&size=20`        | Daftar customer (paging + pencarian)              |
+| GET    | `/api/v1/customers?page=0&size=20`           | Daftar customer (paging, sort, filter dinamis)    |
 | GET    | `/api/v1/customers/{id}`                     | Detail customer                                   |
 | PUT    | `/api/v1/customers/{id}`                     | Ubah data customer (tanpa username/password)      |
 | DELETE | `/api/v1/customers/{id}`                     | Hapus customer                                    |
@@ -299,6 +299,28 @@ JSON yang tidak bisa dibaca (misalnya tanggal `17-08-1990`) juga dikembalikan de
 
 `true` berarti masih bisa dipakai. Hanya parameter yang dikirim yang muncul di response. Cocok untuk validasi realtime
 saat user selesai mengetik di form.
+
+### Daftar customer (paging, sort & filter dinamis)
+
+`GET /api/v1/customers?page=0&size=20&sort=fullName,asc&province=Jawa Barat&gender=MALE`
+
+| Parameter             | Default          | Keterangan                                                                 |
+|-----------------------|------------------|----------------------------------------------------------------------------|
+| `page`                | `0`              | Nomor halaman, mulai dari 0                                                |
+| `size`                | `20`             | Data per halaman, 1–100                                                    |
+| `sort`                | `createdAt,desc` | `field,asc\|desc`, boleh diulang. Field: `fullName`, `email`, `username`, `birthDate`, `gender`, `status`, `city`, `province`, `createdAt`, `updatedAt` |
+| `q`                   | –                | Kata kunci pada nama, email, username, atau nomor HP                      |
+| `gender`              | –                | `MALE` / `FEMALE`                                                          |
+| `status`              | –                | `PENDING_VERIFICATION` / `ACTIVE` / `INACTIVE`                             |
+| `province`, `city`    | –                | Nama wilayah (tidak peka huruf besar/kecil)                               |
+| `subscribeNewsletter` | –                | `true` / `false`                                                           |
+
+Semua filter opsional dan digabung dengan AND (JPA Specification). Nilai `page`, `size`, atau field `sort` yang tidak
+valid menghasilkan `400` dengan detail di `errors`.
+
+```json
+{ "content": [ { "username": "budi_s", "...": "..." } ], "page": 0, "size": 20, "totalElements": 1, "totalPages": 1, "last": true }
+```
 
 ## Integrasi dengan aplikasi Android
 
