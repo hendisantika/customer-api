@@ -139,7 +139,7 @@ setiap hari jam **05:00 Asia/Jakarta**.
 | Server      | `deployer@149.41.201.203` (folder `~/customer-api`)           |
 | Domain      | https://customers.jvm.my.id (Cloudflare, zona `jvm.my.id`)    |
 | Aplikasi    | container `customer-api`, hanya listen di `127.0.0.1:8081`    |
-| Database    | container `customer-api-db` (PostgreSQL 19), tanpa port host  |
+| Database    | container `customer-api-db` (PostgreSQL 19), tanpa port host; bisa dibuka dari pgAdmin |
 | nginx vhost | [`nginx/customers.jvm.my.id.conf`](nginx/customers.jvm.my.id.conf) |
 
 Topologi: `browser → Cloudflare (proxied) → nginx host :80/:443 → customer-api 127.0.0.1:8081 → customer-api-db`
@@ -154,6 +154,26 @@ Topologi: `browser → Cloudflare (proxied) → nginx host :80/:443 → customer
 Skrip meng-upload [`deploy/dev/compose.yaml`](deploy/dev/compose.yaml), menjalankan `docker compose pull && up -d`,
 lalu menunggu `/actuator/health` UP. Pada deploy pertama, `.env` dibuat di server dengan password database acak
 (`chmod 600`, tidak pernah masuk git).
+
+### Lihat database di pgAdmin (pgadmin.kinlum.id)
+
+`customer-api-db` ikut join network pgAdmin (`fincore-network`). Database tetap tidak membuka port ke host dan app tetap
+hanya di network `backend`. Di pgAdmin: **Register → Server**, lalu isi:
+
+| Tab        | Field                | Nilai                                         |
+|------------|----------------------|-----------------------------------------------|
+| General    | Name                 | `customer-api (dev)`                          |
+| Connection | Host name/address    | `customer-api-db`                             |
+| Connection | Port                 | `5432`                                        |
+| Connection | Maintenance database | `customerdb`                                  |
+| Connection | Username             | `customer`                                    |
+| Connection | Password             | nilai `POSTGRES_PASSWORD` di `~/customer-api/.env` |
+
+Ambil password di terminal sendiri (jangan ditempel ke chat/issue):
+
+```bash
+ssh deployer@149.41.201.203 'grep ^POSTGRES_PASSWORD= ~/customer-api/.env | cut -d= -f2-'
+```
 
 ### Auto deploy dari GitHub Actions
 
