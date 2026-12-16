@@ -104,12 +104,13 @@ docker run -p 8080:8080 \
 
 Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-| Trigger                             | Build & Test | Push ke Docker Hub |
-|-------------------------------------|:------------:|:------------------:|
-| Pull request ke `main`              | ✅           | ❌                 |
-| Push ke `main` / tag `v*`           | ✅           | ✅                 |
-| Jadwal harian 05:00 Asia/Jakarta    | ✅           | ✅                 |
-| Manual (`workflow_dispatch`)        | ✅           | ✅                 |
+| Trigger                             | Build & Test | Push ke Docker Hub | Deploy dev |
+|-------------------------------------|:------------:|:------------------:|:----------:|
+| Pull request ke `main`              | ✅           | ❌                 | ❌         |
+| Push ke `main`                      | ✅           | ✅                 | ✅         |
+| Tag `v*`                            | ✅           | ✅                 | ❌         |
+| Jadwal harian 05:00 Asia/Jakarta    | ✅           | ✅                 | ❌         |
+| Manual (`workflow_dispatch`) di `main` | ✅        | ✅                 | ✅         |
 
 Build ulang harian memastikan patch keamanan base image `eclipse-temurin` ikut masuk ke image.
 
@@ -119,6 +120,14 @@ Secret/variable repository yang dibutuhkan (**Settings → Secrets and variables
 |----------------------|----------|-------------------------------------------------------------|
 | `DOCKERHUB_TOKEN`    | Secret   | Docker Hub Personal Access Token (permission Read & Write)  |
 | `DOCKERHUB_USERNAME` | Variable | Opsional, default `hendisantika`                            |
+
+Environment **`dev`** (**Settings → Environments → dev**, hanya branch `main`):
+
+| Nama                  | Jenis    | Isi                                                                 |
+|-----------------------|----------|---------------------------------------------------------------------|
+| `DEV_SSH_KEY`         | Secret   | Private key SSH khusus CI (ed25519)                                 |
+| `DEV_SSH_KNOWN_HOSTS` | Secret   | Host key server (`ssh-keyscan`), dipin, tanpa `StrictHostKeyChecking=no` |
+| `DEV_SSH_HOST`        | Variable | `deployer@149.41.201.203`                                           |
 
 [Dependabot](.github/dependabot.yml) memeriksa update Gradle, GitHub Actions, Dockerfile, dan `compose.yaml`
 setiap hari jam **05:00 Asia/Jakarta**.
@@ -145,6 +154,28 @@ Topologi: `browser → Cloudflare (proxied) → nginx host :80/:443 → customer
 Skrip meng-upload [`deploy/dev/compose.yaml`](deploy/dev/compose.yaml), menjalankan `docker compose pull && up -d`,
 lalu menunggu `/actuator/health` UP. Pada deploy pertama, `.env` dibuat di server dengan password database acak
 (`chmod 600`, tidak pernah masuk git).
+
+### Auto deploy dari GitHub Actions
+
+Setiap push ke `main`, job `deploy-dev` berjalan setelah image terbit. Job ini men-deploy tag nomor run
+(mis. `hendisantika/customer-api:17`), lalu mengecek `https://customers.jvm.my.id/actuator/health`. Riwayatnya terlihat di
+tab **Deployments**.
+
+Di server, key CI dikunci di `~/.ssh/authorized_keys` dengan forced command:
+
+```
+restrict,command="/home/deployer/customer-api/ci-deploy.sh" ssh-ed25519 AAAA... github-actions@customer-api
+```
+
+- Key itu hanya bisa menjalankan [`deploy/dev/ci-deploy.sh`](deploy/dev/ci-deploy.sh). Shell, perintah lain, dan port
+  forwarding ditolak.
+- Argumen satu-satunya adalah nomor run, dan harus berupa angka.
+- Skrip mengganti `IMAGE_TAG` di `.env`, menjalankan `docker compose pull && up -d`, lalu menunggu health UP.
+- Kalau health tidak UP, skrip otomatis **rollback** ke tag sebelumnya dan job ditandai gagal.
+- Deploy tidak berjalan bersamaan (`flock` di server + `concurrency: deploy-dev`).
+
+Mengganti key CI: buat key baru, ganti baris `github-actions@customer-api` di `authorized_keys`, lalu perbarui secret
+`DEV_SSH_KEY`.
 
 ### Pasang vhost nginx (sekali, butuh sudo)
 
@@ -346,7 +377,7 @@ src/main/kotlin/id/my/jvm/customerapi
 src/main/resources
 ├── application.yml
 └── db/migration/   # Flyway: V1 skema, V2 data wilayah
-deploy/dev/         # compose.yaml, .env.example, deploy.sh, install-nginx.sh (dev server)
+deploy/dev/         # compose.yaml, .env.example, deploy.sh, ci-deploy.sh, install-nginx.sh (dev server)
 nginx/              # customers.jvm.my.id.conf (vhost nginx di belakang Cloudflare)
 ```
 
