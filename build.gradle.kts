@@ -56,3 +56,8 @@ allOpen {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+// Hanya executable jar (bootJar) yang dibutuhkan; plain jar dimatikan agar build/libs berisi satu file.
+tasks.named<Jar>("jar") {
+    enabled = false
+}
